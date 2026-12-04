@@ -128,8 +128,20 @@ body.gate .ctl:not([data-st=ok]) .dot{opacity:1}
 .tog[aria-pressed=true] .t-sw::after{left:20px}
 .tog .t-txt{font:600 11px var(--num);min-height:14px}
 .tog>span:last-child{display:flex;align-items:center}
-.vslide{display:flex;flex-direction:column;align-items:center;gap:6px;width:46px}
-.vslide input{writing-mode:vertical-lr;direction:rtl;height:150px;width:22px;accent-color:var(--acc,#eee)}
+.fader{width:44px;display:flex;flex-direction:column;align-items:center;gap:6px;touch-action:none;user-select:none;cursor:ns-resize;border-radius:8px;outline-offset:3px}
+.fader .k-val{margin:0;font-size:12px}
+.f-track{position:relative;width:26px;height:168px}
+.f-track::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:4px;margin-left:-2px;border-radius:2px;background:#050506;box-shadow:inset 0 1px 2px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.08)}
+.f-zero{position:absolute;left:0;right:0;top:50%;height:1px;background:var(--ink,#e9e6df);opacity:.35}
+.f-fill{position:absolute;left:50%;width:4px;margin-left:-2px;border-radius:2px;background:var(--acc,#eee);opacity:.85}
+.f-cap{position:absolute;left:50%;top:calc((1 - var(--t,.5)) * 100%);width:26px;height:14px;margin:-7px 0 0 -13px;border-radius:3px;cursor:grab;
+  background:linear-gradient(#f4f4f4,#a9aeb5 45%,#7d838b 55%,#d6d9dd);box-shadow:0 2px 4px rgba(0,0,0,.6),inset 0 0 0 1px rgba(0,0,0,.35)}
+.f-cap::after{content:"";position:absolute;left:3px;right:3px;top:50%;height:2px;margin-top:-1px;background:#111}
+.fader:active .f-cap{cursor:grabbing}
+.frow{display:flex;justify-content:center;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.fbank{display:flex;gap:4px;justify-content:center}
+.fbank.lvl{padding-left:14px;border-left:1px solid rgba(255,255,255,.12)}
+@media (max-width:560px){.geq .frow{flex-wrap:nowrap;gap:5px}.fader{width:24px}.fader .k-val{font-size:10.5px}.fader .k-lab{font-size:9.5px;white-space:nowrap}.fader .k-lab .u{display:none}.f-track{height:150px;width:22px}.f-cap{width:22px;margin-left:-11px}.fbank{gap:1px}.fbank.lvl{padding-left:5px}.fbank.lvl .fader{width:30px}}
 
 /* ---------- devices ---------- */
 .dev{position:relative;max-width:100%}
@@ -1871,10 +1883,61 @@ function ampDev() {
     h('div', { class: 'amp-panel' }, h('div', { class: 'amp-jewel', title: 'Pilot lamp' }), paramsFor('amp').map(id => knob(id))));
   return { el: d, rest: [] };
 }
+// Graphic EQ faders. These used to be native range inputs turned on end with
+// writing-mode, 22px wide. Where a browser ignores writing-mode on a range input it
+// draws a 22px horizontal slider instead, so the whole -20 to +20 throw sat inside a
+// couple of millimetres of sideways mouse travel. This fader is drawn by hand and
+// behaves like the knobs: drag the cap up and down (Shift for fine steps), click the
+// track to jump there, wheel or arrow keys for one step, double click to flatten,
+// click the number to type one.
+const hz = l => { const m = /^(\d+k?)(Hz)$/.exec(l); return m ? [m[1], h('span', { class: 'u' }, m[2])] : [l]; }; // "16kHz" -> "16k" + "Hz", so a phone can drop the unit
+function vfader(id) {
+  const p = P[id], span = (p.max - p.min) || 1, zero = (0 - p.min) / span;
+  const val = h('div', { class: 'k-val' }), cap = h('div', { class: 'f-cap' }), fill = h('div', { class: 'f-fill' });
+  const track = h('div', { class: 'f-track' }, h('div', { class: 'f-zero' }), fill, cap);
+  const el = h('div', { class: 'ctl fader', tabindex: 0, role: 'slider', 'aria-label': p.label, 'aria-orientation': 'vertical', 'aria-valuemin': p.min, 'aria-valuemax': p.max, 'data-st': statusOf(id),
+    title: 'Drag up and down to change, hold Shift for fine steps, double click to reset' }, val, track, h('div', { class: 'k-lab' }, ...hz(p.label), dotEl(id)));
+  const upd = () => {
+    const v = get(id), t = (v - p.min) / span;
+    el.style.setProperty('--t', t); fill.style.bottom = Math.min(t, zero) * 100 + '%'; fill.style.top = (1 - Math.max(t, zero)) * 100 + '%';
+    if (!val.querySelector('input')) val.textContent = fmt(id, v);
+    el.setAttribute('aria-valuenow', v); el.setAttribute('aria-valuetext', fmt(id, v));
+  };
+  reg(id, upd); upd();
+  const valueAt = y => { const r = track.getBoundingClientRect(); return Math.round(p.min + clamp(1 - (y - r.top) / r.height, 0, 1) * span); };
+  let drag = null;
+  el.addEventListener('pointerdown', e => {
+    if (e.button || e.target.tagName === 'INPUT' || e.target === val || e.target.closest('.dot')) return;
+    e.preventDefault(); el.focus({ preventScroll: true }); el.setPointerCapture(e.pointerId);
+    if (e.target !== cap && track.contains(e.target)) set(id, valueAt(e.clientY)); // click on the track: jump there, then drag from it
+    drag = { y: e.clientY, v: get(id) };
+  });
+  el.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const px = track.getBoundingClientRect().height * (e.shiftKey ? 4 : 1); // full throw = full track height, four times longer with Shift
+    if (e.shiftKey !== drag.fine) drag = { y: e.clientY, v: get(id), fine: e.shiftKey }; // re-anchor so pressing Shift mid-drag does not jump
+    set(id, clamp(Math.round(drag.v + (drag.y - e.clientY) / px * span), p.min, p.max));
+  });
+  const end = () => drag = null; el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  el.addEventListener('wheel', e => { e.preventDefault(); set(id, clamp(get(id) + (e.deltaY < 0 ? 1 : -1), p.min, p.max)); }, { passive: false });
+  el.addEventListener('keydown', e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5 }[e.key]; if (d) { e.preventDefault(); set(id, clamp(get(id) + d, p.min, p.max)); } if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); set(id, e.key === 'Home' ? p.max : p.min); } });
+  el.addEventListener('dblclick', e => { if (e.target !== val && !val.contains(e.target)) set(id, neutral(p)); });
+  val.title = 'Click to type a value';
+  val.addEventListener('click', () => {
+    if (val.querySelector('input')) return;
+    const inp = h('input', { type: 'number', min: p.min, max: p.max, value: get(id) });
+    val.textContent = ''; val.append(inp); inp.focus(); inp.select();
+    const done = ok => { if (ok && inp.value !== '') set(id, clamp(Math.round(+inp.value), p.min, p.max)); inp.remove(); upd(); };
+    inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); });
+    inp.addEventListener('blur', () => done(true));
+  });
+  return el;
+}
 function geq(b, ids) {
-  const s = SLOTS[b], d = h('div', { class: 'dev rack geq' });
-  const slide = id => { const p = P[id], i = h('input', { type: 'range', min: p.min, max: p.max, step: 1, 'aria-label': p.label }), v = h('div', { class: 'k-val' }); i.addEventListener('input', () => { if (!set(id, +i.value)) i.value = get(id); }); reg(id, () => { i.value = get(id); v.textContent = fmt(id, get(id)); }); return h('div', { class: 'ctl vslide', 'data-st': statusOf(id) }, v, i, h('div', { class: 'k-lab' }, p.label, dotEl(id))); };
-  d.append(h('div', { class: 'rhead' }, swButton(s.sw, 'pwr', 'POWER'), h('div', { class: 'rname' }, h('b', {}, 'GRAPHIC EQ'), h('span', {}, s.label.toUpperCase()))), h('div', { class: 'krow' }, ids.map(slide)));
+  const s = SLOTS[b], d = h('div', { class: 'dev rack geq', 'data-cap': 'silver' });
+  const bands = ids.filter(i => /_GEQ_BAND\d+$/.test(i)), rest = ids.filter(i => !bands.includes(i));
+  d.append(h('div', { class: 'rhead' }, swButton(s.sw, 'pwr', 'POWER'), h('div', { class: 'rname' }, h('b', {}, 'GRAPHIC EQ'), h('span', {}, '10-BAND, ' + s.label.toUpperCase()))),
+    h('div', { class: 'frow' }, h('div', { class: 'fbank' }, bands.map(vfader)), rest.length ? h('div', { class: 'fbank lvl' }, rest.map(vfader)) : null));
   return { el: d, rest: [] };
 }
 function ambDev() {

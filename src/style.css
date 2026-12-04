@@ -121,8 +121,20 @@ body.gate .ctl:not([data-st=ok]) .dot{opacity:1}
 .tog[aria-pressed=true] .t-sw::after{left:20px}
 .tog .t-txt{font:600 11px var(--num);min-height:14px}
 .tog>span:last-child{display:flex;align-items:center}
-.vslide{display:flex;flex-direction:column;align-items:center;gap:6px;width:46px}
-.vslide input{writing-mode:vertical-lr;direction:rtl;height:150px;width:22px;accent-color:var(--acc,#eee)}
+.fader{width:44px;display:flex;flex-direction:column;align-items:center;gap:6px;touch-action:none;user-select:none;cursor:ns-resize;border-radius:8px;outline-offset:3px}
+.fader .k-val{margin:0;font-size:12px}
+.f-track{position:relative;width:26px;height:168px}
+.f-track::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:4px;margin-left:-2px;border-radius:2px;background:#050506;box-shadow:inset 0 1px 2px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.08)}
+.f-zero{position:absolute;left:0;right:0;top:50%;height:1px;background:var(--ink,#e9e6df);opacity:.35}
+.f-fill{position:absolute;left:50%;width:4px;margin-left:-2px;border-radius:2px;background:var(--acc,#eee);opacity:.85}
+.f-cap{position:absolute;left:50%;top:calc((1 - var(--t,.5)) * 100%);width:26px;height:14px;margin:-7px 0 0 -13px;border-radius:3px;cursor:grab;
+  background:linear-gradient(#f4f4f4,#a9aeb5 45%,#7d838b 55%,#d6d9dd);box-shadow:0 2px 4px rgba(0,0,0,.6),inset 0 0 0 1px rgba(0,0,0,.35)}
+.f-cap::after{content:"";position:absolute;left:3px;right:3px;top:50%;height:2px;margin-top:-1px;background:#111}
+.fader:active .f-cap{cursor:grabbing}
+.frow{display:flex;justify-content:center;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.fbank{display:flex;gap:4px;justify-content:center}
+.fbank.lvl{padding-left:14px;border-left:1px solid rgba(255,255,255,.12)}
+@media (max-width:560px){.geq .frow{flex-wrap:nowrap;gap:5px}.fader{width:24px}.fader .k-val{font-size:10.5px}.fader .k-lab{font-size:9.5px;white-space:nowrap}.fader .k-lab .u{display:none}.f-track{height:150px;width:22px}.f-cap{width:22px;margin-left:-11px}.fbank{gap:1px}.fbank.lvl{padding-left:5px}.fbank.lvl .fader{width:30px}}
 
 /* ---------- devices ---------- */
 .dev{position:relative;max-width:100%}
