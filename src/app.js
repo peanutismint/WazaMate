@@ -64,7 +64,7 @@ for (const p of PARAMS) { const o = lin(p.addr); for (let k = 0; k < p.bytes; k+
 // stale one makes them re-derive the type from it, undoing the type just sent.
 const NO_SEND = new Uint8Array(SIZE.patch);
 for (const p of PARAMS) if (p.scope === 'patch' && /^FXBOX_/.test(p.id)) { const o = lin(p.addr); for (let k = 0; k < p.bytes; k++) NO_SEND[o + k] = 1; }
-const state = { fails: 0, battery: null, bpm: null, div: {}, preset: null, tools: false, head: null, patch: 1, names: [], sel: 'amp', test: false, muted: false, sync: 'preview', progress: 0 };
+const state = { art: true, fails: 0, battery: null, bpm: null, div: {}, preset: null, tools: false, head: null, patch: 1, names: [], sel: 'amp', test: false, muted: false, sync: 'preview', progress: 0 };
 function putRaw(p, raw) { const o = lin(p.addr), b = buf[p.scope]; if (p.bytes === 2) { b[o] = (raw >> 7) & 0x7f; b[o + 1] = raw & 0x7f; } else b[o] = raw & 0x7f; }
 function rawOf(p) { const o = lin(p.addr), b = buf[p.scope]; return p.bytes === 2 ? (b[o] << 7) | b[o + 1] : b[o]; }
 const get = id => rawOf(P[id]) - P[id].ofs;
@@ -1470,6 +1470,7 @@ function sysDev() {
 }
 function deviceFor(b) {
   const s = SLOTS[b], ids = paramsFor(b), t = s.type ? get(s.type) : 0;
+  const art = artDevice(b); if (art) return art;
   if (b === 'amp') return ampDev();
   if (b === 'amb') return ambDev();
   if (b === 'sys') return sysDev();
@@ -1491,6 +1492,152 @@ function deviceFor(b) {
   }
   if (b === 'reverb') return rack(b, ids, { sub: 'REVERB', acc: { 1: '#ffb347', 3: '#7fc4ff', 4: '#d9dde3', 5: '#9be36a', 6: '#c59bff' }[t], extra: t === 5 ? h('div', { class: 'springs', title: 'Spring tank' }) : null, display: display('REVERB_TIME', { 1: '#ffb347', 3: '#7fc4ff', 4: '#d9dde3', 5: '#9be36a', 6: '#c59bff' }[t]) });
   return rack(b, ids);
+}
+
+/* ------------------------------------------------------------ detailed gear artwork
+   One drawing per amp and effect type (src/art.json, built from the artwork set).
+   The drawings are plain markup; this section finds each printed control by the label
+   under it and wires it to the real parameter, so the knobs, switches, footswitch and
+   lamp behave like the classic controls. A label with no matching parameter is
+   removed, and any parameter without a printed control goes to "More controls".
+   The lettering is embedded in src/art.css (cut down to the glyphs used), so nothing
+   is fetched at run time. */
+const ART = /*__ART__*/null;
+const ART_ALIAS = { 'FB PHASE': 'FEEDBACK PHASE', 'DLY PHASE': 'DELAY PHASE' };
+const artLabel = id => nice(id).replace(/:/g, ' ').trim();
+const artKey = b => { const s = SLOTS[b], t = s.type ? get(s.type) : 0, k = { fx: 'mod', delay2: 'delay' }[b] || b; return k + ':' + t; };
+function artKnob(kn, id) {
+  const p = P[id], span = (p.max - p.min) || 1, rot = kn.querySelector('.rot'), val = kn.querySelector('.kv'), lab = kn.querySelector('.kl');
+  const init = neutral(p);
+  kn.setAttribute('tabindex', 0); kn.setAttribute('role', 'slider'); kn.setAttribute('aria-label', artLabel(id));
+  kn.setAttribute('aria-valuemin', p.min); kn.setAttribute('aria-valuemax', p.max);
+  kn.title = 'Drag up and down to change, hold Shift for fine steps, double click to reset';
+  kn.classList.add('actl'); kn.dataset.st = statusOf(id);
+  if (lab) lab.append(dotEl(id));
+  const upd = () => {
+    const v = get(id), t = (v - p.min) / span;
+    if (rot) rot.style.transform = 'rotate(' + (-135 + t * 270).toFixed(1) + 'deg)';
+    if (val && !val.querySelector('input')) val.textContent = fmt(id, v);
+    kn.setAttribute('aria-valuenow', v); kn.setAttribute('aria-valuetext', fmt(id, v));
+  };
+  reg(id, upd);
+  let drag = null;
+  kn.addEventListener('pointerdown', e => {
+    if (e.button || e.target.tagName === 'INPUT' || e.target === val || e.target.closest('.dot')) return;
+    e.preventDefault(); kn.focus({ preventScroll: true }); kn.setPointerCapture(e.pointerId); drag = { y: e.clientY, v: get(id), fine: e.shiftKey };
+  });
+  kn.addEventListener('pointermove', e => {
+    if (!drag) return;
+    if (e.shiftKey !== drag.fine) drag = { y: e.clientY, v: get(id), fine: e.shiftKey };
+    const px = clamp(span * 1.6, 110, 320) * (e.shiftKey ? 6 : 1);
+    set(id, clamp(Math.round(drag.v + (drag.y - e.clientY) / px * span), p.min, p.max));
+  });
+  const end = () => drag = null; kn.addEventListener('pointerup', end); kn.addEventListener('pointercancel', end);
+  kn.addEventListener('wheel', e => { e.preventDefault(); set(id, clamp(get(id) + (e.deltaY < 0 ? 1 : -1), p.min, p.max)); }, { passive: false });
+  kn.addEventListener('keydown', e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key]; if (d) { e.preventDefault(); set(id, clamp(get(id) + d, p.min, p.max)); } });
+  kn.addEventListener('dblclick', e => { if (e.target !== val && !(val && val.contains(e.target))) set(id, init); });
+  if (val) {
+    val.title = 'Click to type a value';
+    val.addEventListener('click', () => {
+      if (val.querySelector('input')) return;
+      const inp = h('input', { type: 'number', min: p.min, max: p.max, value: get(id) });
+      val.textContent = ''; val.append(inp); inp.focus(); inp.select();
+      const done = ok => { if (ok && inp.value !== '') set(id, clamp(Math.round(+inp.value), p.min, p.max)); inp.remove(); upd(); };
+      inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); });
+      inp.addEventListener('blur', () => done(true));
+    });
+  }
+}
+function artSwitch(mt, id) { // the small slide switch: click (or Enter/Space) steps to the next setting
+  const p = P[id], o = optionList(id), n = o ? o.length : 2, s = mt.querySelector('.s'), mv = mt.querySelector('.mv'), ml = mt.querySelector('.ml');
+  mt.setAttribute('tabindex', 0); mt.setAttribute('role', 'button'); mt.classList.add('actl'); mt.dataset.st = statusOf(id);
+  mt.title = 'Click to change';
+  if (ml) ml.append(dotEl(id));
+  const values = o ? o.map(x => +x[0]) : [p.min, p.max];
+  const upd = () => {
+    const v = get(id), i = Math.max(0, values.indexOf(v));
+    if (s) s.style.setProperty('--x', (2 + (n > 1 ? i / (n - 1) : 0) * 12).toFixed(1) + 'px');
+    if (mv) mv.textContent = fmt(id, v);
+    mt.setAttribute('aria-label', artLabel(id) + ': ' + fmt(id, v));
+  };
+  reg(id, upd);
+  const step = () => { const i = values.indexOf(get(id)); set(id, values[(i + 1) % values.length]); };
+  mt.addEventListener('click', e => { if (!e.target.closest('.dot')) step(); });
+  mt.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); step(); } });
+}
+function artStage(dev) { // fixed-size drawing, scaled to fit the column (phones included)
+  const art = h('div', { class: 'art' }), stage = h('div', { class: 'art-stage' }); art.append(dev); stage.append(art);
+  const w = parseFloat(dev.style.width) || 300, hgt = parseFloat(dev.style.height) || 300, pad = dev.querySelector('.jack') ? 40 : 6, top = 18;
+  art.style.padding = top + 'px ' + pad + 'px 6px'; const W = w + pad * 2, H = hgt + top + 14;
+  const fit = () => {
+    const host = stage.closest('#main') || stage.parentElement; if (!host) return;
+    const cs = getComputedStyle(host), avail = host.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 8, s = Math.min(w < 400 ? 1.1 : 1, Math.max(.3, avail / W));
+    art.style.transform = 'scale(' + s + ')'; stage.style.width = W * s + 'px'; stage.style.height = H * s + 'px';
+  };
+  const ro = new ResizeObserver(fit); requestAnimationFrame(() => { const host = stage.closest('#main') || stage.parentElement; if (host) ro.observe(host); fit(); });
+  return stage;
+}
+function artDevice(b) {
+  if (!ART || !state.art) return null;
+  const s = SLOTS[b], tpl = ART[artKey(b)];
+  if (!tpl) return null;
+  if ((b === 'mod' || b === 'fx') && FX_GROUP[get(s.type)] === 'GEQ') return null; // the classic faders stay: they are the real controls
+  const w = +(/width:(\d+)px/.exec(tpl) || [0, 300])[1];
+  if (w * .55 > window.innerWidth - 40) return null; // a full-width rack shrunk onto a phone is too small to use: draw the classic one
+  const box = h('div'); box.innerHTML = tpl; const dev = box.firstElementChild;
+  let ids = paramsFor(b), scale = null;
+  if ((b === 'mod' || b === 'fx') && FX_GROUP[get(s.type)] === 'HARMONIST') { scale = ids.filter(i => /_HARM_\d/.test(i)); ids = ids.filter(i => !scale.includes(i)); }
+  const byLabel = {}; ids.forEach(id => { byLabel[artLabel(id)] = id; });
+  const used = new Set(), find = t => { t = t.trim(); return byLabel[ART_ALIAS[t] || t]; };
+  dev.querySelectorAll('.kn').forEach(kn => {
+    const l = kn.querySelector('.kl'), id = l && find(l.textContent);
+    if (!id || used.has(id)) { kn.remove(); return; }
+    used.add(id); artKnob(kn, id);
+  });
+  dev.querySelectorAll('.mt').forEach(mt => {
+    const l = mt.querySelector('.ml'), id = l && find(l.textContent);
+    if (!id || used.has(id)) { mt.remove(); return; }
+    used.add(id); artSwitch(mt, id);
+  });
+  dev.querySelectorAll('[data-bind]').forEach(el => { // printed readouts that show a live value
+    const id = find(el.dataset.bind); if (!id) return;
+    reg(id, () => { el.textContent = (el.dataset.pre || '') + (el.dataset.raw ? get(id) : fmt(id, get(id))); });
+  });
+  const vowels = dev.querySelectorAll('[data-vowel]');
+  if (vowels.length) {
+    const v1 = find('VOWEL1'), v2 = find('VOWEL2'), base = [...vowels].map(e => e.getAttribute('style'));
+    const paint = () => vowels.forEach((e, i) => {
+      e.setAttribute('style', base[i].replace(/background:[^;]*;color:[^;"]*;?/, '').replace(/box-shadow:[^;]*;?/, ''));
+      const a = v1 && get(v1) === i, c = v2 && get(v2) === i;
+      e.style.background = a ? '#ffb347' : 'rgba(0,0,0,.35)'; e.style.color = a ? '#2a1035' : c ? '#9ff0e6' : '#c9b3dc';
+      e.style.boxShadow = c ? 'inset 0 0 0 2px #3fd7c8' : 'none';
+    });
+    if (v1) reg(v1, paint); if (v2) reg(v2, paint);
+  }
+  if (s.sw) { // footswitch and lamps follow the effect's on/off switch
+    const fsw = dev.querySelector('.fsw'), lamps = dev.querySelectorAll('.led,.jewel');
+    if (fsw) {
+      fsw.setAttribute('tabindex', 0); fsw.setAttribute('role', 'button'); fsw.classList.add('actl'); fsw.dataset.st = statusOf(s.sw);
+      fsw.title = 'Switch ' + s.label + ' on or off';
+      const press = () => set(s.sw, get(s.sw) ? 0 : 1);
+      fsw.addEventListener('pointerdown', () => fsw.classList.add('down'));
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => fsw.addEventListener(t, () => fsw.classList.remove('down')));
+      fsw.addEventListener('click', press);
+      fsw.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(); } });
+    }
+    reg(s.sw, () => {
+      const on = !!get(s.sw);
+      lamps.forEach(l => l.classList.toggle('dark', !on));
+      if (fsw) { fsw.setAttribute('aria-pressed', on); fsw.setAttribute('aria-label', s.label + (on ? ', on' : ', off')); }
+    });
+  }
+  let el = artStage(dev);
+  if (s.sw && !dev.querySelector('.fsw')) { // racks and the wah have no footswitch: give them a power button under the drawing
+    el = h('div', {}, el, h('div', { style: 'display:flex;justify-content:center;margin-top:6px' }, swButton(s.sw, 'pwr', 'ON / OFF')));
+  }
+  const r = { el, rest: ids.filter(i => !used.has(i)) };
+  if (scale) r.scale = scale;
+  return r;
 }
 
 /* ------------------------------------------------------------ side cards */
@@ -1672,6 +1819,9 @@ function init() {
   if (!navigator.bluetooth) $('#sync').addEventListener('click', () => showHelp('browser'));
   resetBuffers(true);
   $('#tools').checked = state.tools;
+  try { state.art = localStorage.getItem('wazamate.art') !== 'classic'; } catch (e) { }
+  $('#artsw').checked = state.art;
+  $('#artsw').addEventListener('change', e => { state.art = e.target.checked; try { localStorage.setItem('wazamate.art', state.art ? 'detailed' : 'classic'); } catch (err) { } render(); });
   $('#tools').addEventListener('change', e => { state.tools = e.target.checked; try { localStorage.setItem('wazamate.tools', state.tools ? '1' : '0'); } catch (err) { } setSync(state.sync); render(); });
   document.addEventListener('click', e => { for (const m of [$('#adv'), $('#pmenu'), $('#smenu')]) if (m.open && !m.contains(e.target)) m.open = false; });
   $('#connect').addEventListener('click', connect);

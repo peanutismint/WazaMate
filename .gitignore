@@ -25,3 +25,4 @@ venv/
 
 # Node, if you ever add tooling that needs it
 node_modules/
+tools/art/fontcache/

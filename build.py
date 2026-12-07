@@ -27,8 +27,11 @@ def build() -> str:
     # cannot close the script tag it is embedded in.
     data = json.dumps(schema, separators=(",", ":")).replace("</", "<\\/")
 
-    js = (SRC / "app.js").read_text(encoding="utf-8").replace("/*__DATA__*/null", data)
-    css = (SRC / "style.css").read_text(encoding="utf-8")
+    # Detailed gear artwork: one drawing per amp and effect type, plus its stylesheet.
+    art = json.dumps(json.loads((SRC / "art.json").read_text(encoding="utf-8")), separators=(",", ":")).replace("</", "<\\/")
+
+    js = (SRC / "app.js").read_text(encoding="utf-8").replace("/*__DATA__*/null", data).replace("/*__ART__*/null", art)
+    css = (SRC / "style.css").read_text(encoding="utf-8") + "\n" + (SRC / "art.css").read_text(encoding="utf-8")
     page = (SRC / "template.html").read_text(encoding="utf-8")
 
     for marker, value in (("/*__CSS__*/", css), ("/*__JS__*/", js)):

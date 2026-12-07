@@ -1,0 +1,15 @@
+/* app glue for the detailed artwork */
+.art-stage{position:relative;margin:8px auto 4px;flex:none}
+.art-stage>.art{position:absolute;left:0;top:0;transform-origin:0 0}
+.art{font-family:Inter,system-ui,sans-serif;color:#eceef2;-webkit-tap-highlight-color:transparent}
+.art .adev{margin:0}
+.art .kn{cursor:ns-resize;touch-action:none;user-select:none;border-radius:8px;outline:none}
+.art .kn:focus-visible{box-shadow:0 0 0 2px #8ec5ff}
+.art .kv{cursor:text}
+.art .kv input{width:4.2em;font:inherit;color:#111;text-align:center;border:0;border-radius:4px;padding:1px 2px}
+.art .mt{cursor:pointer;user-select:none;border-radius:6px;outline:none}
+.art .mt:focus-visible,.art .fsw:focus-visible{box-shadow:0 0 0 2px #8ec5ff}
+.art .fsw{border-radius:50%;outline:none}
+.art .kl .dot{vertical-align:middle;margin-left:3px}
+.art .mt .ml .dot{vertical-align:middle;margin-left:3px}
+body.gate .art .actl:not([data-st=ok]){opacity:.42}

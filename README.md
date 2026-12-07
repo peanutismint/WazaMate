@@ -25,13 +25,14 @@ connection it ever makes is to an LLM, and only if you choose to set one up.
 gate, stomp, mod, amp, EQ, delays, reverb and the 3D ambience. Each block shows
 what it is set to and whether it is on. Click one to open it.
 
-**Real controls, not a wall of sliders.** Open the stomp block and you get a
-pedal with knobs on it. Pick the tape echo and you get a tape machine with
-spinning reels. Switch the amp to Brown and the amp changes to match. The
-controls are the ones Roland's own editor exposes, grouped the way the gear
-would be.
+**Real controls, not a wall of sliders.** Every amp and effect type is drawn as
+its own piece of gear: a burgundy boost pedal, a walnut amp head, a teal tape
+echo, a rack delay with a red readout. The knobs turn, the footswitch switches
+the effect on and off and its lamp lights up. The controls are the ones Roland's
+own editor exposes, grouped the way the gear would be. If you prefer the simpler
+original drawings, switch off **Detailed gear artwork** under **Advanced**.
 
-![The tape echo delay, drawn as a tape machine with reels, heads and a cream control panel](docs/screenshot-delay.png)
+![The tape echo delay, drawn as a teal case with tape reels, heads and a cream control panel](docs/screenshot-delay.png)
 
 **A preset library the headphones do not have.** The headphones hold six
 memories. WazaMate lets you keep as many presets as you like in your browser,
@@ -200,7 +201,11 @@ the whole conversation, addresses and all.
 
 ## Advanced
 
-Under **Advanced**, turn on **Testing tools** to add:
+Under **Advanced**, **Detailed gear artwork** switches between the detailed
+drawings (the default) and the classic ones. Your choice is remembered in this
+browser.
+
+Turn on **Testing tools** to add:
 
 - A console in the log bar for sending raw SysEx by hand.
 - Test marks on every control, for tracking what has been confirmed on hardware.
@@ -218,6 +223,8 @@ src/template.html   page structure
 src/style.css       all styling
 src/app.js          protocol, state and interface
 src/schema.json     the parameter data
+src/art.json        the detailed gear drawings (generated, see tools/art)
+src/art.css         their styles and embedded lettering (generated)
 
 python3 build.py            writes index.html
 python3 build.py --check    fails if index.html is stale
