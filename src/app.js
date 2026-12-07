@@ -1605,7 +1605,19 @@ function artDevice(b) {
     reg(id, () => { el.textContent = (el.dataset.pre || '') + (el.dataset.raw ? get(id) : fmt(id, get(id))); });
   });
   const tlamp = dev.querySelector('.tlamp'), rate = tlamp && find('RATE');
-  if (rate) reg(rate, () => { const p = P[rate], t = (get(rate) - p.min) / ((p.max - p.min) || 1); tlamp.style.setProperty('--tper', (1 / (2 * (0.5 + t * 11.5))).toFixed(3) + 's'); }); // one bright/dim swing per half cycle, about 0.5 to 12 Hz
+  if (rate) reg(rate, () => { const p = P[rate], t = (get(rate) - p.min) / ((p.max - p.min) || 1); tlamp.style.setProperty('--tper', (1 / (2 * 0.4 * Math.pow(15, t))).toFixed(3) + 's'); }); // one bright/dim swing per half cycle, about 0.4 to 6 Hz, so fast settings read as a pulse, not a flicker
+  const bbw = dev.querySelectorAll('.bbw'), btime = bbw.length && find('DELAY TIME'), bfb = bbw.length && find('FEEDBACK');
+  if (btime) { // bucket brigade: the echo hops bucket to bucket once per delay time, each one fainter by the feedback
+    const paint = () => {
+      const per = clamp(get(btime), 150, 2000), fb = bfb ? get(bfb) / 100 : .5;
+      bbw.forEach((w, i) => {
+        const lv = i ? Math.max(0, 1 + 20 * Math.log10(Math.max(fb, 1e-3)) * i / 40) : 1; // each repeat's level in dB, drawn over a 40 dB range like a meter
+        w.style.height = Math.max(2, Math.round(11 * lv)) + 'px'; w.style.opacity = (.35 + .55 * lv).toFixed(2);
+        w.style.setProperty('--bper', per * bbw.length + 'ms'); w.style.setProperty('--bdel', (i * per - per * bbw.length) + 'ms');
+      });
+    };
+    reg(btime, paint); if (bfb) reg(bfb, paint);
+  }
   const vowels = dev.querySelectorAll('[data-vowel]');
   if (vowels.length) {
     const v1 = find('VOWEL1'), v2 = find('VOWEL2'), base = [...vowels].map(e => e.getAttribute('style'));
@@ -1630,7 +1642,7 @@ function artDevice(b) {
     }
     reg(s.sw, () => {
       const on = !!get(s.sw);
-      lamps.forEach(l => l.classList.toggle('dark', !on));
+      lamps.forEach(l => l.classList.toggle('dark', !on)); dev.classList.toggle('fxoff', !on);
       if (fsw) { fsw.setAttribute('aria-pressed', on); fsw.setAttribute('aria-label', s.label + (on ? ', on' : ', off')); }
     });
   }

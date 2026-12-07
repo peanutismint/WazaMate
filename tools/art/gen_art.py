@@ -66,6 +66,9 @@ def hooks(name, dev):
         assert a in dev
         dev = dev.replace(a, '<div class="row" style="gap:20px;margin-top:0px;align-items:center"><div class="led" style="--lc:#ff2b2b"></div><div class="fsw ">', 1)
         dev = dev.replace('<div class="cp"></div></div></div></div></div>', '<div class="cp"></div></div><div style="width:10px"></div></div></div></div>', 1)
+    if 'BUCKET BRIGADE' in dev:  # the water in the seven buckets: animated at runtime, a charge passed along at DELAY TIME, levels decaying by FEEDBACK
+        dev, n = re.subn(r'<div style="(position:absolute;left:3px;right:3px;bottom:3px;height:\d+px;background:#5fd0ff;opacity:[\d.]+)">', r'<div class="bbw" style="\1">', dev)
+        assert n == 7, n
     if name == 'HUMANIZER':
         n = [0]
 
