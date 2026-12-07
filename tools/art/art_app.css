@@ -16,9 +16,9 @@ body.gate .art .actl:not([data-st=ok]){opacity:.42}
 .art .tlamp{transition:filter .2s,box-shadow .2s;animation:tlamp var(--tper,1s) ease-in-out infinite alternate}
 .art .tlamp.dark{animation:none;filter:brightness(.32) saturate(.35)}
 @keyframes tlamp{from{filter:brightness(1.08)}to{filter:brightness(.55) saturate(.8)}}
-@media (prefers-reduced-motion:reduce){.art .tlamp{animation:none}}
 .art-stage.unfit{visibility:hidden}
 .art .bbw{transition:height .25s,opacity .25s;transform-origin:50% 100%;animation:bbw var(--bper,400ms) linear infinite;animation-delay:var(--bdel,0s)}
 @keyframes bbw{0%{filter:brightness(1.9) drop-shadow(0 0 3px #5fd0ff);transform:scaleY(1.12)}22%{filter:brightness(1.15);transform:scaleY(1)}100%{filter:none;transform:none}}
 .art .adev.fxoff .bbw{animation:none;opacity:.25!important}
-@media (prefers-reduced-motion:reduce){.art .bbw{animation:none}}
+@media (prefers-reduced-motion:reduce){.art .bbw{animation-name:bbwr}}
+@keyframes bbwr{0%{filter:brightness(1.9)}22%{filter:brightness(1.15)}100%{filter:none}}
