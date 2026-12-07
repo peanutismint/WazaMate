@@ -13,3 +13,8 @@
 .art .kl .dot{vertical-align:middle;margin-left:3px}
 .art .mt .ml .dot{vertical-align:middle;margin-left:3px}
 body.gate .art .actl:not([data-st=ok]){opacity:.42}
+.art .tlamp{transition:filter .2s,box-shadow .2s;animation:tlamp var(--tper,1s) ease-in-out infinite alternate}
+.art .tlamp.dark{animation:none;filter:brightness(.32) saturate(.35)}
+@keyframes tlamp{from{filter:brightness(1.08)}to{filter:brightness(.55) saturate(.8)}}
+@media (prefers-reduced-motion:reduce){.art .tlamp{animation:none}}
+.art-stage.unfit{visibility:hidden}

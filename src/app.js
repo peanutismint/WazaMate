@@ -1574,7 +1574,8 @@ function artStage(dev) { // fixed-size drawing, scaled to fit the column (phones
     const cs = getComputedStyle(host), avail = host.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 8, s = Math.min(w < 400 ? 1.1 : 1, Math.max(.3, avail / W));
     art.style.transform = 'scale(' + s + ')'; stage.style.width = W * s + 'px'; stage.style.height = H * s + 'px';
   };
-  const ro = new ResizeObserver(fit); requestAnimationFrame(() => { const host = stage.closest('#main') || stage.parentElement; if (host) ro.observe(host); fit(); });
+  stage.classList.add('unfit'); stage.fit = () => { if (!stage.isConnected) return; fit(); stage.classList.remove('unfit'); }; // hidden until sized: unscaled for one frame it paints a full-size copy off to the right
+  const ro = new ResizeObserver(stage.fit); requestAnimationFrame(() => { const host = stage.closest('#main') || stage.parentElement; if (host) ro.observe(host); stage.fit(); });
   return stage;
 }
 function artDevice(b) {
@@ -1603,6 +1604,8 @@ function artDevice(b) {
     const id = find(el.dataset.bind); if (!id) return;
     reg(id, () => { el.textContent = (el.dataset.pre || '') + (el.dataset.raw ? get(id) : fmt(id, get(id))); });
   });
+  const tlamp = dev.querySelector('.tlamp'), rate = tlamp && find('RATE');
+  if (rate) reg(rate, () => { const p = P[rate], t = (get(rate) - p.min) / ((p.max - p.min) || 1); tlamp.style.setProperty('--tper', (1 / (2 * (0.5 + t * 11.5))).toFixed(3) + 's'); }); // one bright/dim swing per half cycle, about 0.5 to 12 Hz
   const vowels = dev.querySelectorAll('[data-vowel]');
   if (vowels.length) {
     const v1 = find('VOWEL1'), v2 = find('VOWEL2'), base = [...vowels].map(e => e.getAttribute('style'));
@@ -1615,7 +1618,7 @@ function artDevice(b) {
     if (v1) reg(v1, paint); if (v2) reg(v2, paint);
   }
   if (s.sw) { // footswitch and lamps follow the effect's on/off switch
-    const fsw = dev.querySelector('.fsw'), lamps = dev.querySelectorAll('.led,.jewel');
+    const fsw = dev.querySelector('.fsw'), lamps = dev.querySelectorAll('.led,.jewel,.tlamp');
     if (fsw) {
       fsw.setAttribute('tabindex', 0); fsw.setAttribute('role', 'button'); fsw.classList.add('actl'); fsw.dataset.st = statusOf(s.sw);
       fsw.title = 'Switch ' + s.label + ' on or off';
@@ -1665,6 +1668,7 @@ function renderDetail() {
   const dev = deviceFor(b);
   if (b === 'delay' || b === 'delay2') main.append(tempoBar(b));
   main.append(dev.el);
+  main.querySelectorAll('.art-stage').forEach(st => st.fit()); // size it now, before the browser paints
   if (dev.rest && dev.rest.length) main.append(h('div', { class: 'more' }, h('h4', {}, 'More ' + s.label.toLowerCase() + ' controls'), dev.rest.map(ctl)));
   if (dev.scale) main.append(h('div', { class: 'more' }, h('h4', {}, 'User scale (harmony per note)'), dev.scale.map(id => knob(id))));
   if ((b === 'mod' || b === 'fx') && !paramsFor(b).length) main.append(h('p', { style: 'color:var(--mute)' }, 'Roland\'s map has no parameters for this type.'));
